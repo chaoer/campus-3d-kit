@@ -1,0 +1,44 @@
+{
+  "meta": {
+    "tool": "campus-annotator",
+    "area": "demo",
+    "image": "demo.jpg",
+    "crop": { "x": 0, "y": 0 },
+    "mpp": 0.26,
+    "layout": { "OX": 800, "OY": 600, "S": 0.26, "thetaDeg": 0 }
+  },
+  "features": {
+    "water": [
+      { "kind": "water", "name": "水体 1", "pts": [[300, 300], [520, 260], [640, 360], [610, 520], [430, 560], [300, 470]] }
+    ],
+    "road": [
+      { "kind": "road", "name": "道路 1", "pts": [[400, 640], [1000, 640]], "width": 8 },
+      { "kind": "road", "name": "道路 2", "pts": [[760, 200], [760, 900]], "width": 6 }
+    ],
+    "building": [
+      { "kind": "building", "name": "建筑 1", "pts": [[900, 120], [1180, 120], [1180, 250], [900, 250]] }
+    ],
+    "boundary": [],
+    "plaza": [],
+    "parking": [],
+    "gate": [
+      { "kind": "gate", "name": "门岗 1", "pts": [[740, 1030], [800, 1030], [800, 1080], [740, 1080]] }
+    ],
+    "lamp": [
+      { "kind": "lamp", "name": "路灯 1", "pts": [[720, 700]] }
+    ],
+    "camera": [],
+    "note": [
+      { "kind": "note", "name": "备注 1", "text": "东侧加 4 个充电桩", "pts": [[1050, 600]] }
+    ],
+    "terrainPoint": [
+      { "kind": "terrainPoint", "name": "地形点 1", "pts": [[600, 800]], "dh": 1.5, "radius": 25 }
+    ],
+    "terrainLine": [],
+    "terrainArea": []
+  },
+  "buildingOffsets": {},
+  "buildingNames": {
+    "demo-b1": "B1"
+  }
+}

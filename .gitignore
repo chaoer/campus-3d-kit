@@ -1,0 +1,14 @@
+__pycache__/
+*.py[cod]
+.DS_Store
+
+# 下载的瓦片与拼接底图（体积大，不入库）
+annotator/tiles_*/
+annotator/*_z*.jpg
+
+# 个人标注项目（保留 project_data.js 示例）
+annotator/project.json
+
+# 构建与截图产物
+dist/
+shots/

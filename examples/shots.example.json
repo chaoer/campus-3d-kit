@@ -1,0 +1,9 @@
+[
+  {
+    "url": "annotator/index.html",
+    "out": "shots/qa/annotator.png",
+    "wait": 2500,
+    "w": 1600,
+    "h": 1000
+  }
+]

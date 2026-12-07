@@ -1,0 +1,848 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>园区标注工具 · campus-3d-kit</title>
+<style>
+  :root{
+    --bg:#0b1117; --panel:rgba(13,19,26,.86); --line:rgba(255,255,255,.14);
+    --txt:#eef2f5; --dim:rgba(238,242,245,.6); --accent:#e0523c;
+    --water:#43d7c6; --road:#ffd166; --bld:#ff8b7a; --bnd:#8ee08e;
+    font-family:"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",system-ui,sans-serif;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0;background:var(--bg);color:var(--txt);overflow:hidden}
+  #cv{position:fixed;inset:0;cursor:crosshair;touch-action:none}
+  .hud{position:fixed;z-index:10}
+
+  #top{left:0;right:0;top:0;display:flex;justify-content:space-between;align-items:flex-start;padding:16px 20px;pointer-events:none}
+  #brand{pointer-events:auto;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 16px;backdrop-filter:blur(12px);max-width:520px}
+  #brand h1{margin:0;font-size:15px;font-weight:600;letter-spacing:.04em}
+  #brand h1 small{display:block;margin-top:4px;font-size:10px;font-weight:400;letter-spacing:.2em;color:var(--dim);text-transform:uppercase}
+  #brand p{margin:8px 0 0;font-size:11px;line-height:1.7;color:var(--dim)}
+
+  #panel{right:20px;top:20px;width:290px;max-height:calc(100vh - 40px);overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:14px;backdrop-filter:blur(12px);padding:14px}
+  .sec{margin-bottom:14px}
+  .sec h2{margin:0 0 8px;font-size:10px;letter-spacing:.18em;color:var(--dim);text-transform:uppercase;font-weight:500}
+  .modes{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+  .modes button,.btn{border:1px solid var(--line);background:rgba(255,255,255,.04);color:var(--txt);font:inherit;font-size:12px;
+    padding:8px 10px;border-radius:9px;cursor:pointer;transition:.2s;text-align:left;display:flex;align-items:center;gap:8px}
+  .modes button:hover,.btn:hover{background:rgba(255,255,255,.09)}
+  .modes button.on{background:#fff;color:#111;font-weight:600;border-color:#fff}
+  .dot{width:9px;height:9px;border-radius:50%;flex:none}
+  .row{display:flex;gap:6px}
+  .row .btn{flex:1;justify-content:center;text-align:center}
+  .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+  .btn.primary:hover{background:#ef614b}
+  .toggles{display:flex;flex-direction:column;gap:6px;font-size:12px;color:var(--dim)}
+  .toggles label{display:flex;align-items:center;gap:8px;cursor:pointer}
+  input[type=checkbox]{accent-color:var(--accent);width:14px;height:14px}
+  #list{display:flex;flex-direction:column;gap:4px;max-height:220px;overflow:auto}
+  .item{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:8px;font-size:11.5px;cursor:pointer;border:1px solid transparent}
+  .item:hover{background:rgba(255,255,255,.06)}
+  .item.sel{border-color:rgba(255,255,255,.35);background:rgba(255,255,255,.08)}
+  .item .nm{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .item .ct{color:var(--dim);font-size:10px}
+  .item .del{border:0;background:transparent;color:rgba(255,255,255,.4);cursor:pointer;font-size:14px;line-height:1;padding:2px 4px}
+  .item .del:hover{color:#ff7a66}
+  .empty{font-size:11px;color:rgba(238,242,245,.35);padding:6px 2px}
+
+  #bottom{left:0;right:0;bottom:0;display:flex;justify-content:space-between;align-items:flex-end;padding:14px 20px;pointer-events:none}
+  #status{pointer-events:auto;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px 12px;font-size:11px;color:var(--dim);
+    display:flex;gap:16px;align-items:center;backdrop-filter:blur(10px)}
+  #status b{color:var(--txt);font-weight:500}
+  #scalebox{display:flex;align-items:center;gap:8px;font-size:10px;color:var(--dim);pointer-events:auto;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px 12px;backdrop-filter:blur(10px)}
+  #scalebar{height:2px;background:rgba(255,255,255,.8);position:relative;width:90px}
+  #scalebar:before,#scalebar:after{content:"";position:absolute;top:-3px;width:1px;height:8px;background:rgba(255,255,255,.8)}
+  #scalebar:before{left:0}#scalebar:after{right:0}
+  #help{pointer-events:auto;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:9px 14px;font-size:11px;color:var(--dim);max-width:560px;line-height:1.65;backdrop-filter:blur(10px)}
+  #help b{color:var(--txt);font-weight:500}
+  kbd{font-family:inherit;font-size:10px;border:1px solid rgba(255,255,255,.22);border-radius:4px;padding:1px 5px;color:rgba(255,255,255,.8);background:rgba(255,255,255,.05)}
+  #toast{position:fixed;left:50%;bottom:96px;transform:translate(-50%,10px);background:var(--panel);border:1px solid var(--line);
+    border-radius:30px;padding:8px 16px;font-size:11px;opacity:0;transition:.35s;pointer-events:none;z-index:20}
+  #toast.show{opacity:1;transform:translate(-50%,0)}
+  @media (max-width:820px){
+    #brand{max-width:60vw;padding:10px 12px}
+    #brand p{display:none}
+    #panel{right:10px;top:10px;width:230px;padding:10px}
+    #help{display:none}
+    #status{gap:10px;font-size:10px}
+  }
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+
+<div id="top" class="hud">
+  <div id="brand">
+    <h1>园区标注工具 · campus-3d-kit<small>Satellite Annotation · 只描水面 / 道路 / 建筑 / 边界</small></h1>
+    <p>在卫星图上直接点选描边：<b>水体</b>沿水岸点一圈；<b>道路</b>沿中心线点一串；<b>建筑</b>沿屋面外缘点一圈；<b>边界</b>沿围栏点一圈。完成后点“保存标注”，把 JSON 发给我即可。</p>
+  </div>
+</div>
+
+<div id="panel" class="hud">
+  <div class="sec">
+    <h2>绘制模式</h2>
+    <div class="modes" id="modes">
+      <button data-mode="pan" class="on">✥ 浏览 / 平移</button>
+      <button data-mode="move">✥ 移动要素</button>
+      <button data-mode="water"><i class="dot" style="background:var(--water)"></i>水体</button>
+      <button data-mode="road"><i class="dot" style="background:var(--road)"></i>道路</button>
+      <button data-mode="building"><i class="dot" style="background:var(--bld)"></i>建筑</button>
+      <button data-mode="boundary"><i class="dot" style="background:var(--bnd)"></i>边界</button>
+      <button data-mode="parking"><i class="dot" style="background:#7fb3ff"></i>车库入口</button>
+      <button data-mode="gate"><i class="dot" style="background:#ffa94d"></i>门岗</button>
+      <button data-mode="plaza"><i class="dot" style="background:#d8c9a3"></i>广场 / 铺装</button>
+      <button data-mode="name"><i class="dot" style="background:#c7b6ff"></i>命名建筑</button>
+      <button data-mode="lamp"><i class="dot" style="background:#ffe08a"></i>路灯</button>
+      <button data-mode="camera"><i class="dot" style="background:#ff6fb1"></i>监控</button>
+      <button data-mode="terrainPoint"><i class="dot" style="background:#ffb066"></i>地形点</button>
+      <button data-mode="terrainLine"><i class="dot" style="background:#66c2ff"></i>地形线</button>
+      <button data-mode="terrainArea"><i class="dot" style="background:#c690ff"></i>地形面</button>
+      <button data-mode="note" style="grid-column:span 2"><i class="dot" style="background:#ffffff"></i>备注（告诉我这里要改什么）</button>
+      <button data-mode="erase" style="grid-column:span 2">✕ 删除选中</button>
+    </div>
+  </div>
+  <div class="sec">
+    <h2>参考图层</h2>
+    <div class="toggles">
+      <label><input type="checkbox" id="tgRoads" checked> OSM 道路（黄）</label>
+      <label><input type="checkbox" id="tgBld" checked> OSM 建筑（红）</label>
+      <label><input type="checkbox" id="tgBnd" checked> 用地边界（绿）</label>
+      <label><input type="checkbox" id="tgGrid"> 100 m 网格</label>
+    </div>
+  </div>
+  <div class="sec">
+    <h2>建筑名称 <span id="namecount" style="color:var(--dim)"></span></h2>
+    <div id="namelist"></div>
+  </div>
+  <div class="sec">
+    <h2>已标注 <span id="count" style="color:var(--dim)"></span></h2>
+    <div id="list"></div>
+  </div>
+  <div class="sec row">
+    <button class="btn primary" id="save">保存标注 JSON</button>
+    <button class="btn" id="load">载入</button>
+    <button class="btn" id="reloadProject">项目</button>
+  </div>
+  <div class="sec row">
+    <button class="btn" id="undo">撤销</button>
+    <button class="btn" id="clear">清空</button>
+  </div>
+  <div class="sec row">
+    <button class="btn" id="png">导出标注图</button>
+    <button class="btn" id="reset">重置视图</button>
+  </div>
+</div>
+
+<div id="bottom" class="hud">
+  <div id="status">
+    <span>像素 <b id="stPx">—</b></span>
+    <span>园区坐标 <b id="stM">—</b></span>
+    <span id="stMode">浏览模式</span>
+  </div>
+  <div id="help">左键点选 · 双击/Enter 完成 · Esc 取消 · Backspace 退一点 · 滚轮缩放 · 右键拖拽平移 · 移动模式拖拽要素/OSM 建筑，方向键微调；「命名建筑」点红色轮廓改名；「备注」点一下写要改的内容，会随 JSON 导出</div>
+  <div id="scalebox"><span id="scaleTxt">10 m</span><span id="scalebar"></span></div>
+</div>
+
+<div id="toast"></div>
+<input type="file" id="file" accept="application/json,.json" style="display:none">
+<script src="area.js"></script>
+<script src="refdata.js"></script>
+<script src="project_data.js"></script>
+<script>
+(() => {
+  const cv = document.getElementById('cv');
+  const ctx = cv.getContext('2d');
+  const $ = s => document.querySelector(s);
+  const META = REF;
+  const AREA = window.AREA || {};
+  const S = AREA.mpp || META.mpp;
+  const OX = (AREA.layout && AREA.layout.OX) || 2500;
+  const OY = (AREA.layout && AREA.layout.OY) || 2700;
+  const TH = (((AREA.layout && AREA.layout.thetaDeg) || 0) * Math.PI / 180);
+
+  const COLORS = { water: '#43d7c6', road: '#ffd166', building: '#ff8b7a', boundary: '#8ee08e', parking: '#7fb3ff', gate: '#ffa94d', plaza: '#d8c9a3', lamp: '#ffe08a', camera: '#ff6fb1', note: '#ffffff', terrainPoint: '#ffb066', terrainLine: '#66c2ff', terrainArea: '#c690ff' };
+  const NAMES = { water: '水体', road: '道路', building: '建筑', boundary: '边界', parking: '车库入口', gate: '门岗', plaza: '广场', lamp: '路灯', camera: '监控', note: '备注', terrainPoint: '地形点', terrainLine: '地形线', terrainArea: '地形面' };
+  const state = {
+    mode: 'pan',
+    feats: { water: [], road: [], building: [], boundary: [], parking: [], gate: [], plaza: [], lamp: [], camera: [], note: [], terrainPoint: [], terrainLine: [], terrainArea: [] },
+    seq: { water: 0, road: 0, building: 0, boundary: 0, parking: 0, gate: 0, plaza: 0, lamp: 0, camera: 0, note: 0, terrainPoint: 0, terrainLine: 0, terrainArea: 0 },
+    draft: null,       // {mode, pts:[[x,y]]}
+    cursor: null,
+    selected: null,
+    selectedRef: null,
+    offsets: {},
+    buildingNames: {},
+    drag: null,
+    view: { s: 0.3, x: 0, y: 0 },
+    panning: null,
+    pinch: null,
+  };
+  let img = new Image();
+  img.onload = fit;
+  img.src = (window.AREA && AREA.image) || 'campus_z19.jpg';
+  if (img.complete) fit();
+  setTimeout(fit, 300);
+  window.addEventListener('load', () => setTimeout(fit, 200));
+
+  function fit() {
+    const w = innerWidth, h = innerHeight;
+    // 初始视图：以底图中心为准
+    const s = Math.max(w / img.width, h / img.height) * 0.62;
+    const cx = img.width / 2, cy = img.height / 2;
+    state.view = { s, x: w / 2 - cx * s, y: h / 2 - cy * s };
+    resize(); draw();
+  }
+  function resetView() { fit(); }
+  function resize() {
+    const dpr = Math.min(devicePixelRatio || 1, 2);
+    cv.width = innerWidth * dpr; cv.height = innerHeight * dpr;
+    cv.style.width = innerWidth + 'px'; cv.style.height = innerHeight + 'px';
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  addEventListener('resize', () => { resize(); draw(); });
+
+  const toScreen = (p) => [p[0] * state.view.s + state.view.x, p[1] * state.view.s + state.view.y];
+  const toImg = (sx, sy) => [(sx - state.view.x) / state.view.s, (sy - state.view.y) / state.view.s];
+  function imgToMeters(x, y) {
+    const crop = (window.AREA && AREA.crop) || META.crop;
+    const mx = x + crop.x, my = y + crop.y;
+    const dx = (mx - OX) * S, dz = (my - OY) * S;
+    const c = Math.cos(TH), s2 = Math.sin(TH);
+    return [dx * c - dz * s2, dx * s2 + dz * c];
+  }
+
+  /* ---------- 绘制 ---------- */
+  function draw() {
+    const w = innerWidth, h = innerHeight;
+    ctx.clearRect(0, 0, w, h);
+    // 背景
+    ctx.fillStyle = '#0b1117'; ctx.fillRect(0, 0, w, h);
+    if (img.complete) {
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(img, state.view.x, state.view.y, img.width * state.view.s, img.height * state.view.s);
+    }
+    const s = state.view.s;
+    const line = (pts, color, width, closed, dash) => {
+      if (pts.length < 2) return;
+      ctx.save();
+      ctx.strokeStyle = color; ctx.lineWidth = width; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+      if (dash) ctx.setLineDash(dash);
+      ctx.beginPath();
+      pts.forEach((p, i) => { const [x, y] = toScreen(p); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); });
+      if (closed) ctx.closePath();
+      ctx.stroke(); ctx.restore();
+    };
+    const poly = (pts, color, fillA) => {
+      if (pts.length < 3) return;
+      ctx.save();
+      ctx.beginPath();
+      pts.forEach((p, i) => { const [x, y] = toScreen(p); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); });
+      ctx.closePath();
+      ctx.fillStyle = color + fillA; ctx.fill();
+      ctx.strokeStyle = color; ctx.lineWidth = 2; ctx.stroke();
+      ctx.restore();
+    };
+
+    // 网格
+    if ($('#tgGrid').checked) {
+      const step = Math.round(100 / S); // 100m in px
+      ctx.save(); ctx.strokeStyle = 'rgba(255,255,255,.10)'; ctx.lineWidth = 1;
+      ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.font = '10px sans-serif';
+      for (let x = Math.floor(-state.view.x / s / step) * step; x < (w - state.view.x) / s; x += step) {
+        const [sx] = toScreen([x, 0]);
+        ctx.beginPath(); ctx.moveTo(sx, 0); ctx.lineTo(sx, h); ctx.stroke();
+        const m = imgToMeters(x, 0);
+        ctx.fillText(Math.round(m[0]) + 'm', sx + 3, 14);
+      }
+      for (let y = Math.floor(-state.view.y / s / step) * step; y < (h - state.view.y) / s; y += step) {
+        const [, sy] = toScreen([0, y]);
+        ctx.beginPath(); ctx.moveTo(0, sy); ctx.lineTo(w, sy); ctx.stroke();
+      }
+      ctx.restore();
+    }
+    // 参考图层
+    if (window.REF) {
+      if ($('#tgBnd').checked) for (const b of REF.boundaries) line(b.pts, 'rgba(142,224,142,.9)', 2.5, true);
+      if ($('#tgRoads').checked) for (const r of REF.roads) {
+        const col = r.kind === 'tram' ? 'rgba(255,105,230,.95)' : (r.kind === 'trunk' ? 'rgba(255,209,102,.95)' : 'rgba(255,209,102,.62)');
+        line(r.pts, col, r.kind === 'trunk' ? 2.4 : 1.6, false, r.kind === 'tram' ? [8, 5] : null);
+      }
+      if ($('#tgBld').checked) for (const b of REF.buildings) {
+        const off0 = state.offsets[b.id] || [0, 0];
+        const nm = state.buildingNames[b.id];
+        if (nm) {
+          let sx = 0, sy = 0;
+          for (const p of b.pts) { sx += p[0] + off0[0]; sy += p[1] + off0[1]; }
+          sx = sx / b.pts.length; sy = sy / b.pts.length;
+          const [px, py] = toScreen([sx, sy]);
+          ctx.save();
+          ctx.font = '600 12px sans-serif'; ctx.textAlign = 'center';
+          ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillText(nm, px + 1, py + 1);
+          ctx.fillStyle = '#c7b6ff'; ctx.fillText(nm, px, py);
+          ctx.restore();
+        }
+      }
+      if ($('#tgBld').checked) for (const b of REF.buildings) {
+        const off = state.offsets[b.id] || [0, 0];
+        const pts = b.pts.map(p => [p[0] + off[0], p[1] + off[1]]);
+        const sel = state.selectedRef === b;
+        line(pts, sel ? 'rgba(255,225,90,1)' : ((off[0] || off[1]) ? 'rgba(255,180,60,.9)' : 'rgba(255,120,110,.75)'), sel ? 3 : 1.5, true);
+      }
+    }
+    // 已标注
+    for (const [kind, arr] of Object.entries(state.feats)) {
+      arr.forEach((f, i) => {
+        if (kind === 'terrainPoint' || kind === 'terrainLine' || kind === 'terrainArea') return;
+        const col = COLORS[kind];
+        if (kind === 'road') {
+          line(f.pts, col, 2.5, false, [7, 4]);
+          if (f.width) { // 宽度示意
+            const mid = f.pts[Math.floor(f.pts.length / 2)];
+            const [mx, my] = toScreen(mid);
+            ctx.save(); ctx.fillStyle = col; ctx.font = '10px sans-serif'; ctx.fillText(f.name + ' · ' + f.width + 'm', mx + 4, my - 4); ctx.restore();
+          }
+        } else {
+          poly(f.pts, col, '26');
+        }
+        if (state.selected === f) {
+          ctx.save(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.5; ctx.setLineDash([4, 4]);
+          ctx.beginPath();
+          f.pts.forEach((p, k) => { const [x, y] = toScreen(p); k ? ctx.lineTo(x, y) : ctx.moveTo(x, y); });
+          if (kind !== 'road') ctx.closePath();
+          ctx.stroke(); ctx.restore();
+        }
+        // 名称
+        if (f.pts.length > 1) {
+          const c = f.pts.reduce((a, p) => [a[0] + p[0] / f.pts.length, a[1] + p[1] / f.pts.length], [0, 0]);
+          const [sx, sy] = toScreen(c);
+          ctx.save(); ctx.font = '600 11px sans-serif'; ctx.textAlign = 'center';
+          ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.fillText(f.name, sx + 1, sy + 1);
+          ctx.fillStyle = col; ctx.fillText(f.name, sx, sy); ctx.restore();
+        }
+      });
+    }
+    // 地形标注：直接显示影响区域
+    for (const f of state.feats.terrainArea) {
+      const col = f.dh >= 0 ? COLORS.terrainPoint : '#66c2ff';
+      ctx.save();
+      ctx.beginPath();
+      f.pts.forEach((p2, i) => { const [x, y] = toScreen(p2); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); });
+      ctx.closePath();
+      ctx.fillStyle = col + '26'; ctx.fill();
+      ctx.strokeStyle = col + 'cc'; ctx.lineWidth = 2; ctx.setLineDash([7, 4]); ctx.stroke();
+      ctx.setLineDash([]);
+      const c2 = f.pts.reduce((a, p2) => [a[0] + p2[0] / f.pts.length, a[1] + p2[1] / f.pts.length], [0, 0]);
+      const [cx2, cy2] = toScreen(c2);
+      ctx.font = '600 11px sans-serif'; ctx.fillStyle = '#fff';
+      ctx.fillText((f.dh >= 0 ? '+' : '') + f.dh.toFixed(1) + 'm', cx2 + 6, cy2);
+      ctx.restore();
+    }
+    for (const f of state.feats.terrainPoint) {
+      const col = f.dh >= 0 ? COLORS.terrainPoint : '#66c2ff';
+      const [x, y] = toScreen(f.pts[0]);
+      const rad = (f.radius || 25) / META.mpp * state.view.s;
+      ctx.save();
+      ctx.beginPath(); ctx.arc(x, y, rad, 0, 7);
+      ctx.fillStyle = col + '22'; ctx.fill();
+      ctx.strokeStyle = col + '88'; ctx.lineWidth = 1.5; ctx.setLineDash([6, 5]); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.beginPath(); ctx.arc(x, y, 6, 0, 7);
+      ctx.fillStyle = col; ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke();
+      ctx.font = '600 11px sans-serif'; ctx.fillStyle = '#fff';
+      ctx.fillText((f.dh >= 0 ? '+' : '') + f.dh.toFixed(1) + 'm', x + 9, y + 4);
+      ctx.restore();
+    }
+    for (const f of state.feats.terrainLine) {
+      const col = f.dh >= 0 ? COLORS.terrainPoint : '#66c2ff';
+      const band = (f.width || 15) / META.mpp * state.view.s;
+      ctx.save();
+      ctx.strokeStyle = col + '22'; ctx.lineWidth = band; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      ctx.beginPath();
+      f.pts.forEach((p, i) => { const [x, y] = toScreen(p); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); });
+      ctx.stroke();
+      ctx.strokeStyle = col + '99'; ctx.lineWidth = 1.5; ctx.setLineDash([6, 5]);
+      ctx.beginPath();
+      f.pts.forEach((p, i) => { const [x, y] = toScreen(p); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); });
+      ctx.stroke();
+      ctx.restore();
+      if (f.pts.length) {
+        const [x, y] = toScreen(f.pts[Math.floor(f.pts.length / 2)]);
+        ctx.save(); ctx.font = '600 11px sans-serif'; ctx.fillStyle = '#fff';
+        ctx.fillText((f.dh >= 0 ? '+' : '') + f.dh.toFixed(1) + 'm  ·  ' + (f.width || 15) + 'm 宽', x + 8, y - 6); ctx.restore();
+      }
+    }
+    // 点位：路灯 / 监控 / 备注
+    for (const k of ['lamp', 'camera', 'note']) for (const f of state.feats[k]) {
+      const [x, y] = toScreen(f.pts[0]);
+      ctx.save();
+      ctx.beginPath(); ctx.arc(x, y, k === 'note' ? 7 : 5, 0, 7);
+      ctx.fillStyle = COLORS[k]; ctx.fill();
+      ctx.strokeStyle = state.selected === f ? '#e0523c' : 'rgba(0,0,0,.75)'; ctx.lineWidth = 2; ctx.stroke();
+      if (k === 'note') {
+        const txt = f.text || f.name;
+        ctx.font = '600 12px sans-serif';
+        const tw = ctx.measureText(txt).width;
+        ctx.fillStyle = 'rgba(0,0,0,.72)'; ctx.fillRect(x + 10, y - 11, tw + 12, 22);
+        ctx.fillStyle = '#fff'; ctx.fillText(txt, x + 16, y + 4);
+      }
+      ctx.restore();
+    }
+    // 草稿
+    if (state.draft) {
+      const d = state.draft, col = COLORS[d.mode] || '#fff';
+      line(d.pts, col, 2.5, false, [5, 4]);
+      if (state.cursor && d.pts.length) line([d.pts[d.pts.length - 1], state.cursor], col, 1.6, false, [3, 3]);
+      for (const p of d.pts) {
+        const [x, y] = toScreen(p);
+        ctx.beginPath(); ctx.arc(x, y, 4, 0, 7); ctx.fillStyle = '#fff'; ctx.fill();
+        ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.stroke();
+      }
+      if (d.pts.length >= 3) { // 首点闭合提示
+        const [x, y] = toScreen(d.pts[0]);
+        ctx.beginPath(); ctx.arc(x, y, 9, 0, 7); ctx.strokeStyle = col; ctx.lineWidth = 1.5; ctx.stroke();
+      }
+    }
+    updateScale();
+  }
+
+  function updateScale() {
+    const mPerPx = S / state.view.s;
+    const want = mPerPx * 100;
+    const steps = [1, 2, 5, 10, 20, 50, 100, 200, 500];
+    let best = steps[0];
+    for (const v of steps) if (v <= want) best = v;
+    $('#scaleTxt').textContent = best + ' m';
+    $('#scalebar').style.width = Math.max(30, Math.round(best / mPerPx)) + 'px';
+  }
+
+  /* ---------- 交互 ---------- */
+  function setMode(m) {
+    state.mode = m;
+    document.querySelectorAll('#modes button').forEach(b => b.classList.toggle('on', b.dataset.mode === m));
+    $('#stMode').textContent = { pan: '浏览模式', move: '移动模式：拖拽要素或 OSM 建筑', water: '正在描水体', road: '正在描道路', building: '正在描建筑', boundary: '正在描边界', parking: '正在描地下车库入口', gate: '正在描门岗', plaza: '正在描广场铺装', lamp: '点击放置路灯', camera: '点击放置监控', terrainPoint: '点击放置地形点（抬高/下沉）', terrainLine: '沿地形变化线点选，Enter 完成', terrainArea: '绘制地形面，Enter 完成', note: '点击放置备注，写下这里要改什么', name: '点击建筑命名（导出后永久生效）', erase: '点击要素删除' }[m] || m;
+    cv.style.cursor = m === 'pan' ? 'grab' : (m === 'erase' || m === 'name' ? 'pointer' : (m === 'move' ? 'move' : 'crosshair'));
+    if (m === 'erase') state.draft = null;
+  }
+  document.querySelectorAll('#modes button').forEach(b => b.addEventListener('click', () => setMode(b.dataset.mode)));
+
+  cv.addEventListener('pointerdown', (e) => {
+    if (e.button === 2 || e.button === 1 || state.mode === 'pan' || e.altKey) {
+      state.panning = { x: e.clientX, y: e.clientY, vx: state.view.x, vy: state.view.y };
+      cv.setPointerCapture(e.pointerId);
+      cv.style.cursor = 'grabbing';
+      return;
+    }
+    if (e.button !== 0) return;
+    const [ix, iy] = toImg(e.clientX, e.clientY);
+    if (state.mode === 'erase') {
+      const hit = hitTest(ix, iy);
+      if (hit) removeFeat(hit);
+      return;
+    }
+    if (state.mode === 'terrainPoint') {
+      const dhStr = prompt('抬高/下沉多少米？（正数抬高，负数下降，例如 2.5 或 -1.2）', '1.5');
+      if (dhStr === null) return;
+      const dh = parseFloat(dhStr);
+      if (!isFinite(dh)) return;
+      const rStr = prompt('影响半径（米）', '25');
+      const radius = Math.max(3, parseFloat(rStr) || 25);
+      const name = '地形点 ' + (++state.seq.terrainPoint) + (dh >= 0 ? ' +' : ' ') + dh.toFixed(1) + 'm';
+      state.feats.terrainPoint.push({ kind: 'terrainPoint', name, pts: [[+ix.toFixed(1), +iy.toFixed(1)]], dh, radius });
+      refreshList(); draw(); return;
+    }
+    if (state.mode === 'lamp' || state.mode === 'camera' || state.mode === 'note') {
+      const k = state.mode;
+      const f = { kind: k, name: NAMES[k] + ' ' + (++state.seq[k]), pts: [[+ix.toFixed(1), +iy.toFixed(1)]] };
+      if (k === 'note') {
+        const text = prompt('备注：这里需要怎么改？', '');
+        if (!text || !text.trim()) { state.seq[k]--; return; }
+        f.text = text.trim();
+      }
+      state.feats[k].push(f);
+      refreshList(); draw();
+      return;
+    }
+    if (state.mode === 'name') {
+      const b = hitRef(ix, iy);
+      if (b) {
+        const cur = state.buildingNames[b.id] || b.name || '';
+        const nm = prompt('建筑名称（留空恢复默认）', cur);
+        if (nm !== null) {
+          if (nm.trim()) state.buildingNames[b.id] = nm.trim();
+          else delete state.buildingNames[b.id];
+          refreshNames(); draw();
+        }
+        return;
+      }
+      const f = hitTest(ix, iy);
+      if (f && f.kind === 'building') {
+        const nm = prompt('建筑名称', f.name);
+        if (nm !== null && nm.trim()) { f.name = nm.trim(); refreshList(); draw(); }
+      }
+      return;
+    }
+    if (state.mode === 'move') {
+      const f = hitTest(ix, iy);
+      if (f) {
+        state.selected = f; state.selectedRef = null;
+        state.drag = { type: 'feat', f, sx: ix, sy: iy, orig: f.pts.map(p => [p[0], p[1]]) };
+        draw(); return;
+      }
+      const b = hitRef(ix, iy);
+      if (b) {
+        state.selected = null; state.selectedRef = b;
+        const off = state.offsets[b.id] || [0, 0];
+        state.drag = { type: 'ref', b, sx: ix, sy: iy, orig: [off[0], off[1]] };
+        draw(); return;
+      }
+      return;
+    }
+    if (!state.draft) state.draft = { mode: state.mode, pts: [] };
+    if (state.draft.mode !== state.mode) state.draft = { mode: state.mode, pts: [] };
+    // 点击首点闭合
+    if (state.draft.pts.length >= 3) {
+      const [fx, fy] = toScreen(state.draft.pts[0]);
+      if (Math.hypot(fx - e.clientX, fy - e.clientY) < 10) { finishDraft(); return; }
+    }
+    state.draft.pts.push([ix, iy]);
+    draw();
+  });
+  cv.addEventListener('pointermove', (e) => {
+    if (state.drag) {
+      const [ix, iy] = toImg(e.clientX, e.clientY);
+      const dx = ix - state.drag.sx, dy = iy - state.drag.sy;
+      if (state.drag.type === 'feat') {
+        state.drag.f.pts = state.drag.orig.map(p => [p[0] + dx, p[1] + dy]);
+      } else {
+        state.offsets[state.drag.b.id] = [state.drag.orig[0] + dx, state.drag.orig[1] + dy];
+      }
+      draw(); return;
+    }
+    if (state.panning) {
+      state.view.x = state.panning.vx + (e.clientX - state.panning.x);
+      state.view.y = state.panning.vy + (e.clientY - state.panning.y);
+      draw();
+    }
+    const [ix, iy] = toImg(e.clientX, e.clientY);
+    state.cursor = (ix >= 0 && iy >= 0 && ix <= img.width && iy <= img.height) ? [ix, iy] : null;
+    if (state.cursor) {
+      const m = imgToMeters(ix, iy);
+      $('#stPx').textContent = Math.round(ix) + ', ' + Math.round(iy);
+      $('#stM').textContent = Math.round(m[0]) + ', ' + Math.round(m[1]) + ' m';
+    } else {
+      $('#stPx').textContent = '—'; $('#stM').textContent = '—';
+    }
+    if (state.draft) draw();
+  });
+  cv.addEventListener('pointerup', (e) => {
+    if (state.drag) {
+      state.drag = null;
+      cv.style.cursor = state.mode === 'move' ? 'move' : (state.mode === 'pan' ? 'grab' : 'crosshair');
+    }
+    if (state.panning) { state.panning = null; cv.style.cursor = state.mode === 'pan' ? 'grab' : 'crosshair'; }
+  });
+  cv.addEventListener('contextmenu', e => e.preventDefault());
+  cv.addEventListener('dblclick', () => { if (state.draft) finishDraft(); });
+  cv.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    const factor = Math.exp(-e.deltaY * 0.0012);
+    const [ix, iy] = toImg(e.clientX, e.clientY);
+    state.view.s = Math.min(3, Math.max(0.05, state.view.s * factor));
+    state.view.x = e.clientX - ix * state.view.s;
+    state.view.y = e.clientY - iy * state.view.s;
+    draw();
+  }, { passive: false });
+
+  addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') finishDraft();
+    if (e.key === 'Escape') { state.draft = null; draw(); }
+    if (e.key === 'Backspace' && state.draft) { e.preventDefault(); state.draft.pts.pop(); draw(); }
+    if (e.key.startsWith('Arrow') && (state.selected || state.selectedRef)) {
+      e.preventDefault();
+      const step = e.shiftKey ? 10 : 1;
+      const dx = e.key === 'ArrowLeft' ? -step : (e.key === 'ArrowRight' ? step : 0);
+      const dy = e.key === 'ArrowUp' ? -step : (e.key === 'ArrowDown' ? step : 0);
+      if (state.selected) state.selected.pts = state.selected.pts.map(p => [p[0] + dx, p[1] + dy]);
+      else {
+        const b = state.selectedRef;
+        const off = state.offsets[b.id] || [0, 0];
+        state.offsets[b.id] = [off[0] + dx, off[1] + dy];
+      }
+      draw();
+    }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); undo(); }
+    if ((e.key === 'Delete' || e.key === 'Backspace') && state.selected) { removeFeat(state.selected); }
+    if (e.key === '1') setMode('pan');
+    if (e.key === '2') setMode('water');
+    if (e.key === '3') setMode('road');
+    if (e.key === '4') setMode('building');
+  });
+
+  function finishDraft() {
+    const d = state.draft;
+    if (!d || d.pts.length < (d.mode === 'road' ? 2 : 3)) { toast('点选至少 ' + (d && d.mode === 'road' ? 2 : 3) + ' 个点'); return; }
+    let width = null, floors = null, name;
+    if (d.mode === 'terrainArea') {
+      const dhStr = prompt('这个地形面抬高/下沉多少米？（正数抬高，负数下降）', '1.5');
+      if (dhStr === null) return;
+      const dh = parseFloat(dhStr);
+      if (!isFinite(dh)) return;
+      const nm = '地形面 ' + (++state.seq.terrainArea) + (dh >= 0 ? ' +' : ' ') + dh.toFixed(1) + 'm';
+      state.feats.terrainArea.push({ kind: 'terrainArea', name: nm, pts: d.pts.map(q => [+q[0].toFixed(1), +q[1].toFixed(1)]), dh });
+      state.draft = null; refreshList(); draw(); toast(nm + ' 已添加');
+      return;
+    }
+    if (d.mode === 'terrainLine') {
+      const dhStr = prompt('这条地形线抬高/下沉多少米？（正数抬高，负数下降）', '1.5');
+      if (dhStr === null) return;
+      const dh = parseFloat(dhStr);
+      if (!isFinite(dh)) return;
+      const wStr = prompt('影响宽度（米，向两侧平滑过渡）', '15');
+      const wdt = Math.max(3, parseFloat(wStr) || 15);
+      const nm = '地形线 ' + (++state.seq.terrainLine) + (dh >= 0 ? ' +' : ' ') + dh.toFixed(1) + 'm';
+      state.feats.terrainLine.push({ kind: 'terrainLine', name: nm, pts: d.pts.map(q => [+q[0].toFixed(1), +q[1].toFixed(1)]), dh, width: wdt });
+      state.draft = null; refreshList(); draw(); toast(nm + ' 已添加');
+      return;
+    }
+    if (d.mode === 'road') {
+      width = parseFloat(prompt('道路宽度（米）', '20') || '20');
+      if (!isFinite(width) || width <= 0) width = 20;
+    }
+    if (d.mode === 'building') {
+      floors = parseInt(prompt('建筑层数（可留空）', '6') || '6', 10);
+      if (!isFinite(floors) || floors <= 0) floors = 6;
+    }
+    name = NAMES[d.mode] + ' ' + (++state.seq[d.mode]);
+    const f = { kind: d.mode, name, pts: d.pts.map(p => [+p[0].toFixed(1), +p[1].toFixed(1)]) };
+    if (width) f.width = width;
+    if (floors) f.floors = floors;
+    state.feats[d.mode].push(f);
+    state.draft = null;
+    refreshList(); draw();
+    toast(name + ' 已添加');
+  }
+
+  function undo() {
+    if (state.draft && state.draft.pts.length) { state.draft.pts.pop(); draw(); return; }
+    // 移除最后一个要素
+    for (const k of ['terrainArea', 'terrainLine', 'terrainPoint', 'note', 'camera', 'lamp', 'gate', 'parking', 'plaza', 'boundary', 'building', 'road', 'water']) {
+      if (state.feats[k].length) {
+        const f = state.feats[k].pop();
+        if (state.selected === f) state.selected = null;
+        refreshList(); draw(); toast('已撤销 ' + f.name); return;
+      }
+    }
+  }
+  $('#undo').addEventListener('click', undo);
+  $('#clear').addEventListener('click', () => {
+    if (!confirm('清空全部标注？')) return;
+    for (const k in state.feats) state.feats[k] = [];
+    state.draft = null; state.selected = null; refreshList(); draw();
+  });
+
+  function segDist(px, py, a, b) {
+    const vx = b[0] - a[0], vy = b[1] - a[1];
+    const wx = px - a[0], wy = py - a[1];
+    const t = Math.max(0, Math.min(1, (wx * vx + wy * vy) / (vx * vx + vy * vy || 1)));
+    return Math.hypot(px - (a[0] + vx * t), py - (a[1] + vy * t));
+  }
+  function pointInPoly(x, y, pts) {
+    let inside = false;
+    for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+      const xi = pts[i][0], yi = pts[i][1], xj = pts[j][0], yj = pts[j][1];
+      if (((yi > y) !== (yj > y)) && (x < (xj - xi) * (y - yi) / (yj - yi) + xi)) inside = !inside;
+    }
+    return inside;
+  }
+  function hitTest(ix, iy) {
+    const tol = 8 / state.view.s;
+    for (const k of ['terrainArea', 'terrainPoint', 'terrainLine', 'note', 'camera', 'lamp', 'gate', 'parking', 'plaza', 'boundary', 'building', 'water', 'road']) {
+      const arr = state.feats[k];
+      for (let i = arr.length - 1; i >= 0; i--) {
+        const f = arr[i];
+        if (k !== 'road' && pointInPoly(ix, iy, f.pts)) return f;
+        const n = f.pts.length;
+        for (let j = 0; j < (k === 'road' ? n - 1 : n); j++) {
+          if (segDist(ix, iy, f.pts[j], f.pts[(j + 1) % n]) < tol) return f;
+        }
+      }
+    }
+    return null;
+  }
+  function hitRef(ix, iy) {
+    if (!window.REF) return null;
+    for (let i = REF.buildings.length - 1; i >= 0; i--) {
+      const b = REF.buildings[i];
+      const off = state.offsets[b.id] || [0, 0];
+      const pts = b.pts.map(p => [p[0] + off[0], p[1] + off[1]]);
+      if (pointInPoly(ix, iy, pts)) return b;
+      const tol = 6 / state.view.s;
+      for (let j = 0; j < pts.length; j++) {
+        if (segDist(ix, iy, pts[j], pts[(j + 1) % pts.length]) < tol) return b;
+      }
+    }
+    return null;
+  }
+  function removeFeat(f) {
+    for (const k in state.feats) {
+      const i = state.feats[k].indexOf(f);
+      if (i >= 0) { state.feats[k].splice(i, 1); }
+    }
+    if (state.selected === f) state.selected = null;
+    refreshList(); draw();
+    toast(f.name + ' 已删除');
+  }
+
+  /* ---------- 列表 ---------- */
+  function refreshList() {
+    const list = $('#list');
+    list.innerHTML = '';
+    let total = 0;
+    for (const k of ['water', 'road', 'building', 'boundary', 'plaza', 'parking', 'gate', 'lamp', 'camera', 'note', 'terrainPoint', 'terrainLine', 'terrainArea']) {
+      for (const f of state.feats[k]) {
+        total++;
+        const el = document.createElement('div');
+        el.className = 'item' + (state.selected === f ? ' sel' : '');
+        el.innerHTML = `<i class="dot" style="background:${COLORS[k]}"></i><span class="nm">${f.name}</span><span class="ct">${f.pts.length}点</span><button class="del" title="删除">×</button>`;
+        el.addEventListener('click', (ev) => {
+          if (ev.target.classList.contains('del')) { removeFeat(f); return; }
+          state.selected = f;
+          // 居中
+          const c = f.pts.reduce((a, p) => [a[0] + p[0] / f.pts.length, a[1] + p[1] / f.pts.length], [0, 0]);
+          state.view.x = innerWidth / 2 - c[0] * state.view.s;
+          state.view.y = innerHeight / 2 - c[1] * state.view.s;
+          refreshList(); draw();
+        });
+        el.addEventListener('dblclick', () => {
+          const nm = prompt('重命名', f.name);
+          if (nm) { f.name = nm; refreshList(); draw(); }
+        });
+        list.appendChild(el);
+      }
+    }
+    if (!total) list.innerHTML = '<div class="empty">还没有标注。选择上方模式后在图上点选。</div>';
+    $('#count').textContent = total ? '（' + total + '）' : '';
+    refreshNames();
+  }
+  function refreshNames() {
+    const el = $('#namelist');
+    if (!el) return;
+    const ids = Object.keys(state.buildingNames);
+    el.innerHTML = '';
+    if (!ids.length) { el.innerHTML = '<div class="empty">切到「命名建筑」，点红色建筑轮廓改名。</div>'; $('#namecount').textContent = ''; return; }
+    for (const id of ids) {
+      const row = document.createElement('div');
+      row.className = 'item';
+      row.innerHTML = `<i class="dot" style="background:#c7b6ff"></i><span class="nm">${state.buildingNames[id]}</span><span class="ct">${id}</span><button class="del" title="恢复默认">×</button>`;
+      row.querySelector('.del').addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        delete state.buildingNames[id];
+        refreshNames(); draw();
+      });
+      el.appendChild(row);
+    }
+    $('#namecount').textContent = '（' + ids.length + '）';
+  }
+
+  /* ---------- 保存 / 载入 ---------- */
+  function download(name, text, type) {
+    const blob = new Blob([text], { type: type || 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = name;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 3000);
+  }
+  $('#save').addEventListener('click', () => {
+    const data = {
+      meta: {
+        tool: 'campus-annotator', savedAt: new Date().toISOString(),
+        image: (window.AREA && AREA.image) || 'campus_z19.jpg',
+        crop: (window.AREA && AREA.crop) || META.crop, mpp: S,
+        layout: { OX, OY, S, thetaDeg: (window.AREA && AREA.layout && AREA.layout.thetaDeg) || 0 },
+        note: '坐标单位为底图像素（crop 内）；转换公式见 README。'
+      },
+      features: state.feats,
+      buildingOffsets: state.offsets,
+      buildingNames: state.buildingNames,
+    };
+    download('campus-annotations.json', JSON.stringify(data, null, 1));
+    toast('已保存 JSON');
+  });
+  $('#load').addEventListener('click', () => $('#file').click());
+  $('#file').addEventListener('change', (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const r = new FileReader();
+    r.onload = () => {
+      try {
+        const d = JSON.parse(r.result);
+        if (!d.features) throw 0;
+        state.offsets = d.buildingOffsets || {};
+        state.buildingNames = d.buildingNames || {};
+        for (const k of ['water', 'road', 'building', 'boundary', 'plaza', 'parking', 'gate', 'lamp', 'camera', 'note', 'terrainPoint', 'terrainLine', 'terrainArea']) state.feats[k] = d.features[k] || [];
+        for (const k in state.seq) state.seq[k] = state.feats[k].length;
+        state.draft = null; state.selected = null;
+        refreshList(); refreshNames(); draw(); toast('已载入标注');
+      } catch (err) { alert('无法解析该 JSON'); }
+    };
+    r.readAsText(file);
+    e.target.value = '';
+  });
+
+  $('#reset').addEventListener('click', resetView);
+  $('#png').addEventListener('click', () => {
+    // 导出当前视图
+    const cv2 = document.createElement('canvas');
+    cv2.width = innerWidth; cv2.height = innerHeight;
+    const g = cv2.getContext('2d');
+    g.drawImage(cv, 0, 0);
+    cv2.toBlob(b => {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(b);
+      a.download = 'campus-annotations.png';
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 3000);
+    });
+  });
+
+  /* ---------- 其他 ---------- */
+  let toastT = 0;
+  function toast(msg) {
+    const el = $('#toast');
+    el.textContent = msg; el.classList.add('show');
+    clearTimeout(toastT);
+    toastT = setTimeout(() => el.classList.remove('show'), 1800);
+  }
+  document.getElementById('tgGrid').addEventListener('change', draw);
+  document.getElementById('tgRoads').addEventListener('change', draw);
+  document.getElementById('tgBld').addEventListener('change', draw);
+  document.getElementById('tgBnd').addEventListener('change', draw);
+
+  function loadProject(notify) {
+    if (!window.PROJECT_DATA) return;
+    const d = window.PROJECT_DATA;
+    for (const k of ['water', 'road', 'building', 'boundary', 'plaza', 'parking', 'gate', 'lamp', 'camera', 'note', 'terrainPoint', 'terrainLine', 'terrainArea']) {
+      state.feats[k] = (d.features && d.features[k]) ? d.features[k].map(f => ({ ...f, pts: f.pts.map(p => [p[0], p[1]]) })) : [];
+    }
+    state.offsets = d.buildingOffsets || {};
+    state.buildingNames = d.buildingNames || {};
+    for (const k in state.seq) state.seq[k] = state.feats[k].length;
+    state.draft = null; state.selected = null; state.selectedRef = null;
+    refreshList(); refreshNames(); draw();
+    if (notify) toast('已载入项目标注');
+  }
+  $('#reloadProject').addEventListener('click', () => {
+    if (confirm('用项目标注覆盖当前内容？未保存的修改会丢失。')) loadProject(true);
+  });
+  setMode('pan');
+  loadProject(false);
+  refreshList();
+})();
+</script>
+</body>
+</html>
