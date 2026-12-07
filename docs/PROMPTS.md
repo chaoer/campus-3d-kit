@@ -65,6 +65,10 @@ python3 tools/prepare_area.py \
   --center {{lat,lon}} --width-m {{宽}} --height-m {{高}} \
   --zoom {{19}} --name {{area_name}} --provider auto
 
+范围约束：
+- {{园区名称}} 边界明确（landuse / 围墙 / 红线）时，以**边界多边形**为准（可能不规则、多块取并集），沿边界外扩 80–150 m 容纳边界道路；不要用矩形 bbox 硬套；
+- 道路/建筑按到边界多边形的距离裁剪；**道路要沿折线裁剪到缓冲边界（采样+插值截断），不能整条保留**，裁剪后过短的残段丢弃；不要为了凑整把周边街区纳入范围，场景只保留园区本体 + 边界道路。
+
 然后检查并汇报：
 1. annotator/area.js 的 mpp 是否 ≈ {{0.26}}，crop/layout 是否符合预期；
 2. 底图是否有黑洞/错位，终端是否报告瓦片失败；
@@ -242,7 +246,7 @@ python3 tools/build_standalone.py
 
 步骤：
 1. 读 docs/复刻指南.md 的「参数替换清单」；
-2. prepare_area.py 生成新底图；
+2. prepare_area.py 生成新底图（边界明确时按园区边界 + 80–150 m 缓冲取景，不外扩到周边街区）；
 3. 对齐 area.js 与 layout.js 的 S/OX/OY/theta；
 4. 人工标注 → import_annotations.py；
 5. 更新 buildings_osm.js（轮廓+层数）；

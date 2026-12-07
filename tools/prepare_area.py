@@ -6,6 +6,11 @@
     python3 tools/prepare_area.py --bbox 114.5260,30.4938,114.5330,30.5000 --zoom 18 --name campus2
     python3 tools/prepare_area.py --center 30.4969,114.5295 --width-m 1200 --height-m 1200 --zoom 19 --provider google
 
+范围建议：
+    园区边界明确（landuse / 围墙 / 红线）时，优先按边界多边形做 80–150 m 缓冲取景
+    （边界可能不规则或多块，多块取并集）；底图只能输出矩形，取缓冲范围的外接矩形。
+    只保留园区与紧贴边界的道路，不要外扩到周边街区。
+
 参数：
     --bbox lon0,lat0,lon1,lat1   区域经纬度范围（WGS84）
     --center lat,lon             或用中心点 + --width-m/--height-m
